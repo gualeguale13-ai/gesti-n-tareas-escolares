@@ -1,0 +1,750 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestión de Tareas Escolares</title>
+
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#f1f5f9;color:#1e293b}
+.hidden{display:none!important}
+.top{background:#1e293b;color:white;padding:15px;display:flex;justify-content:space-between;align-items:center}
+.wrap{max-width:1000px;margin:auto;padding:16px}
+.card{background:white;border-radius:15px;padding:16px;margin-bottom:16px;box-shadow:0 2px 10px #0001}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px}
+textarea{grid-column:1/-1}
+.btn{border:0;border-radius:9px;padding:10px 14px;font-weight:bold;cursor:pointer;margin:3px}
+.btn-p{background:#2563eb;color:white}
+.btn-g{background:#e2e8f0}
+.btn-r{background:#fee2e2;color:#b91c1c}
+.btn-v{background:#dcfce7;color:#166534}
+.login{max-width:420px;margin:60px auto;background:white;padding:25px;border-radius:18px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat{background:#f8fafc;padding:15px;text-align:center;border-radius:10px}
+.stat b{display:block;font-size:25px}
+.task,.user-row{border:1px solid #ddd;padding:12px;margin-top:10px;border-radius:10px}
+.badge{padding:4px 8px;border-radius:20px;font-size:12px;font-weight:bold}
+.pend{background:#fef9c3;color:#854d0e}
+.comp{background:#dcfce7;color:#166534}
+.venc{background:#fee2e2;color:#b91c1c}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+@media(max-width:650px){
+.grid,.stats{grid-template-columns:1fr}
+.top{flex-wrap:wrap;gap:10px}
+}
+</style>
+</head>
+
+<body>
+
+<div id="loginView" class="login">
+<h1 style="text-align:center">📚 Tareas Escolares</h1>
+<p style="text-align:center">Sistema de gestión y seguimiento</p>
+
+<input id="lUser" placeholder="Usuario" style="margin-bottom:10px">
+<input id="lPass" type="password" placeholder="Contraseña">
+
+<button class="btn btn-p" style="width:100%;margin-top:12px" onclick="login()">Entrar</button>
+
+<p id="loginError" style="color:red"></p>
+
+<p><b>Cuentas de prueba:</b></p>
+<p>Administrador: admin / admin123</p>
+
+</div>
+
+<div id="appView" class="hidden">
+
+<div class="top">
+<div>
+<b>📚 Panel Principal</b><br>
+<span id="userInfo"></span>
+</div>
+<button class="btn btn-g" onclick="logout()">Cerrar sesión</button>
+</div>
+
+<div class="wrap">
+
+<div class="card">
+<h2>📊 Estadísticas</h2>
+<div class="stats">
+<div class="stat"><b id="stTotal">0</b>Total</div>
+<div class="stat"><b id="stPend">0</b>Pendientes</div>
+<div class="stat"><b id="stComp">0</b>Completadas</div>
+<div class="stat"><b id="stVenc">0</b>Vencidas</div>
+</div>
+<div style="height:10px;background:#ddd;border-radius:10px;margin-top:15px">
+<div id="barra" style="height:10px;background:#22c55e;width:0%;border-radius:10px"></div>
+</div>
+<p id="pct">0% completado</p>
+</div>
+
+<div class="tabs">
+<button class="btn btn-p" onclick="showTab('tareas')">Tareas</button>
+<button class="btn btn-g" id="btnUsuarios" onclick="showTab('usuarios')">Usuarios</button>
+<button class="btn btn-g" id="btnNueva" onclick="showTab('nueva')">Nueva tarea</button>
+</div>
+
+<div id="tabTareas" class="card">
+<h2>Consulta y seguimiento de tareas</h2>
+
+<div class="grid">
+<input id="buscar" placeholder="Buscar tarea..." oninput="render()">
+
+<select id="filtroEstado" onchange="render()">
+<option value="">Todos los estados</option>
+<option value="pendiente">Pendientes</option>
+<option value="completada">Completadas</option>
+<option value="vencida">Vencidas</option>
+</select>
+</div>
+
+<div id="listaTareas"></div>
+</div>
+
+<div id="tabUsuarios" class="card hidden">
+<h2>Gestión de usuarios</h2>
+
+<div class="grid">
+<input id="uNombre" placeholder="Nombre completo">
+<input id="uUser" placeholder="Usuario">
+<input id="uPass" placeholder="Contraseña">
+<select id="uRol">
+<option value="docente">Docente</option>
+<option value="estudiante">Estudiante</option>
+</select>
+<input id="uCurso" placeholder="Curso">
+</div>
+
+<button class="btn btn-p" onclick="guardarUsuario()">Guardar usuario</button>
+<div id="listaUsuarios"></div>
+</div>
+
+<div id="tabNueva" class="card hidden">
+<h2>Crear o editar tarea</h2>
+
+<div class="grid">
+<input id="tTitulo" placeholder="Título de la actividad">
+
+<select id="tMateria">
+<option>Matemáticas</option>
+<option>Lengua y Literatura</option>
+<option>Ciencias Naturales</option>
+<option>Estudios Sociales</option>
+<option>Inglés</option>
+<option>Otra</option>
+</select>
+
+<input id="tFecha" type="date">
+
+<select id="tPrioridad">
+<option>Alta</option>
+<option selected>Media</option>
+<option>Baja</option>
+</select>
+
+<select id="tAsignado">
+<option value="TODOS">Todos los estudiantes</option>
+</select>
+
+<textarea id="tDesc" rows="3" placeholder="Descripción de la actividad"></textarea>
+</div>
+
+<button class="btn btn-p" style="width:100%;margin-top:10px" onclick="guardarTarea()">Guardar tarea</button>
+</div>
+
+</div>
+</div>
+
+<script>
+
+// DATOS INICIALES
+let users = JSON.parse(localStorage.getItem('app_users')) || [
+{id:1,nombre:'Administrador',usuario:'admin',pass:'admin123',rol:'admin',curso:'-'},
+{id:2,nombre:'Docente',usuario:'docente',pass:'docente123',rol:'docente',curso:'-'},
+{id:3,nombre:'Estudiante',usuario:'estudiante',pass:'estudiante123',rol:'estudiante',curso:'Bachillerato'}
+];
+
+let tasks = JSON.parse(localStorage.getItem('app_tasks')) || [];
+
+let current = null;
+let editUserId = null;
+let editTaskId = null;
+
+// GUARDAR DATOS
+function save(){
+localStorage.setItem('app_users',JSON.stringify(users));
+localStorage.setItem('app_tasks',JSON.stringify(tasks));
+render();
+}
+
+// INICIAR SESIÓN
+function login(){
+
+const usuario = document.getElementById('lUser').value.trim();
+const password = document.getElementById('lPass').value;
+
+const u = users.find(x => x.usuario === usuario && x.pass === password);
+
+if(!u){
+document.getElementById('loginError').textContent='Usuario o contraseña incorrectos';
+return;
+}
+
+current = u;
+
+document.getElementById('loginError').textContent='';
+document.getElementById('loginView').classList.add('hidden');
+document.getElementById('appView').classList.remove('hidden');
+
+document.getElementById('userInfo').textContent =
+u.nombre + ' | ' + u.rol.toUpperCase() + ' | Curso: ' + u.curso;
+
+document.getElementById('btnUsuarios').style.display =
+u.rol === 'admin' ? '' : 'none';
+
+document.getElementById('btnNueva').style.display =
+u.rol === 'estudiante' ? 'none' : '';
+
+showTab('tareas');
+render();
+}
+
+// CERRAR SESIÓN
+function logout(){
+current=null;
+document.getElementById('appView').classList.add('hidden');
+document.getElementById('loginView').classList.remove('hidden');
+document.getElementById('lUser').value='';
+document.getElementById('lPass').value='';
+}
+
+// CAMBIAR PESTAÑAS
+function showTab(t){
+
+if(t==='usuarios' && current.rol!=='admin'){
+alert('Solo el administrador puede gestionar usuarios');
+return;
+}
+
+if(t==='nueva' && current.rol==='estudiante'){
+alert('No tienes permiso para crear tareas');
+return;
+}
+
+document.getElementById('tabTareas').classList.toggle('hidden',t!=='tareas');
+document.getElementById('tabUsuarios').classList.toggle('hidden',t!=='usuarios');
+document.getElementById('tabNueva').classList.toggle('hidden',t!=='nueva');
+
+actualizarAsignados();
+}
+
+// ACTUALIZAR ESTUDIANTES
+function actualizarAsignados(){
+
+const select=document.getElementById('tAsignado');
+
+select.innerHTML='<option value="TODOS">Todos los estudiantes</option>';
+
+users.filter(u=>u.rol==='estudiante').forEach(u=>{
+const op=document.createElement('option');
+op.value=u.usuario;
+op.textContent=u.nombre+' ('+u.curso+')';
+select.appendChild(op);
+});
+}
+
+// GUARDAR USUARIO
+function guardarUsuario(){
+
+if(current.rol!=='admin')return;
+
+const nombre=uNombre.value.trim();
+const usuario=uUser.value.trim();
+
+if(!nombre||!usuario){
+alert('Completa nombre y usuario');
+return;
+}
+
+if(users.some(u=>u.usuario===usuario && u.id!==editUserId)){
+alert('Este nombre de usuario ya existe');
+return;
+}
+
+if(editUserId){
+
+users=users.map(u=>u.id===editUserId?{
+...u,
+nombre,
+usuario,
+pass:uPass.value||u.pass,
+rol:uRol.value,
+curso:uCurso.value
+}:u);
+
+editUserId=null;
+
+}else{
+
+users.push({
+id:Date.now(),
+nombre,
+usuario,
+pass:uPass.value||'1234',
+rol:uRol.value,
+curso:uCurso.value||'-'
+});
+
+}
+
+uNombre.value='';
+uUser.value='';
+uPass.value='';
+uCurso.value='';
+
+save();
+actualizarAsignados();
+}
+
+// EDITAR USUARIO
+function editarUsuario(id){
+
+const u=users.find(x=>x.id===id);
+
+editUserId=id;
+uNombre.value=u.nombre;
+uUser.value=u.usuario;
+uPass.value='';
+uRol.value=u.rol;
+uCurso.value=u.curso;
+
+showTab('usuarios');
+}
+
+// ELIMINAR USUARIO
+function eliminarUsuario(id){
+
+if(confirm('¿Eliminar usuario?')){
+
+if(users.some(u=>u.id===id && u.usuario===current.usuario)){
+alert('No puedes eliminar tu propia cuenta');
+return;
+}
+
+users=users.filter(u=>u.id!==id);
+save();
+actualizarAsignados();
+
+}
+}
+
+// GUARDAR TAREA
+function guardarTarea(){
+
+if(current.rol==='estudiante')return;
+
+if(!tTitulo.value.trim()){
+alert('Escribe el título de la tarea');
+return;
+}
+
+const datos={
+titulo:tTitulo.value,
+materia:tMateria.value,
+fecha:tFecha.value,
+prioridad:tPrioridad.value,
+asignado:tAsignado.value,
+desc:tDesc.value
+};
+
+if(editTaskId){
+
+tasks=tasks.map(t=>t.id===editTaskId?{...t,...datos}:t);
+editTaskId=null;
+
+}else{
+
+tasks.unshift({
+id:Date.now(),
+...datos,
+estado:'pendiente',
+creador:current.nombre
+});
+
+}
+
+tTitulo.value='';
+tDesc.value='';
+tFecha.value='';
+
+save();
+showTab('tareas');
+}
+
+// EDITAR TAREA
+function editarTarea(id){
+
+const t=tasks.find(x=>x.id===id);
+
+editTaskId=id;
+tTitulo.value=t.titulo;
+tMateria.value=t.materia;
+tFecha.value=t.fecha;
+tPrioridad.value=t.prioridad;
+tDesc.value=t.desc;
+
+actualizarAsignados();
+tAsignado.value=t.asignado;
+
+showTab('nueva');
+}
+
+// ELIMINAR TAREA
+function eliminarTarea(id){
+
+if(confirm('¿Eliminar tarea?')){
+tasks=tasks.filter(t=>t.id!==id);
+save();
+}
+
+}
+
+// CAMBIAR ESTADO
+function cambiarEstado(id,estado){
+
+tasks=tasks.map(t=>t.id===id?{...t,estado}:t);
+save();
+
+}
+
+// ENVIAR ACTIVIDAD: SOLO ESTUDIANTES
+function enviarActividad(id){
+
+if(!current || current.rol!=='estudiante')return;
+
+const campo=document.getElementById('respuesta-'+id);
+const respuesta=campo ? campo.value.trim() : '';
+
+if(!respuesta){
+alert('Escribe tu respuesta o indica qué actividad realizaste antes de enviarla.');
+return;
+}
+
+tasks=tasks.map(t=>{
+if(t.id!==id)return t;
+
+const entregas={...(t.entregas||{})};
+
+entregas[current.usuario]={
+...(entregas[current.usuario]||{}),
+respuesta:respuesta,
+enviada:true,
+fechaEnvio:new Date().toLocaleString()
+};
+
+return {...t,entregas};
+});
+
+save();
+alert('Actividad enviada correctamente.');
+
+}
+
+// MARCAR COMO CUMPLIDA Y AVISAR AL DOCENTE
+function marcarCumplida(id){
+
+if(!current || current.rol!=='estudiante')return;
+
+if(!confirm('¿Confirmas que cumpliste la actividad y deseas avisar al docente?'))return;
+
+tasks=tasks.map(t=>{
+if(t.id!==id)return t;
+
+const entregas={...(t.entregas||{})};
+
+entregas[current.usuario]={
+...(entregas[current.usuario]||{}),
+cumplida:true,
+avisoDocente:true,
+fechaCumplimiento:new Date().toLocaleString()
+};
+
+return {...t,entregas};
+});
+
+save();
+
+alert('Se registró que cumpliste la actividad y que avisaste al docente.');
+
+}
+
+// MIS TAREAS
+function misTareas(){
+
+if(!current)return [];
+
+if(current.rol==='estudiante'){
+return tasks.filter(t=>t.asignado==='TODOS'||t.asignado===current.usuario);
+}
+
+if(current.rol==='docente'){
+return tasks.filter(t=>t.creador===current.nombre);
+}
+
+return tasks;
+
+}
+
+// MOSTRAR INFORMACIÓN
+function render(){
+
+if(!current)return;
+
+const hoy=new Date();
+hoy.setHours(0,0,0,0);
+
+const mis=misTareas();
+
+function estadoDe(t){
+
+if(t.estado==='completada')return 'completada';
+
+if(t.fecha){
+const fecha=new Date(t.fecha+'T00:00:00');
+if(fecha<hoy)return 'vencida';
+}
+
+return 'pendiente';
+
+}
+
+const b=document.getElementById('buscar').value.toLowerCase();
+const f=document.getElementById('filtroEstado').value;
+
+const list=mis.filter(t=>
+(!b||t.titulo.toLowerCase().includes(b))&&
+(!f||estadoDe(t)===f)
+);
+
+document.getElementById('stTotal').textContent=mis.length;
+document.getElementById('stPend').textContent=mis.filter(t=>estadoDe(t)==='pendiente').length;
+document.getElementById('stComp').textContent=mis.filter(t=>estadoDe(t)==='completada').length;
+document.getElementById('stVenc').textContent=mis.filter(t=>estadoDe(t)==='vencida').length;
+
+const completadas=mis.filter(t=>estadoDe(t)==='completada').length;
+const porcentaje=mis.length?Math.round(completadas/mis.length*100):0;
+
+document.getElementById('barra').style.width=porcentaje+'%';
+document.getElementById('pct').textContent=porcentaje+'% completado';
+
+const contenedor=document.getElementById('listaTareas');
+contenedor.innerHTML='';
+
+if(list.length===0){
+contenedor.innerHTML='<p style="text-align:center">No hay tareas registradas.</p>';
+}
+
+list.forEach(t=>{
+
+const e=estadoDe(t);
+
+const div=document.createElement('div');
+div.className='task';
+
+const info=document.createElement('div');
+
+const titulo=document.createElement('h3');
+titulo.textContent=t.titulo+' - '+e.toUpperCase();
+
+const detalles=document.createElement('p');
+detalles.textContent=t.materia+' | Entrega: '+(t.fecha||'Sin fecha')+' | Para: '+(t.asignado==='TODOS'?'Todos':t.asignado);
+
+const descripcion=document.createElement('p');
+descripcion.textContent=t.desc||'Sin descripción';
+
+info.append(titulo,detalles,descripcion);
+
+const prioridad=document.createElement('p');
+prioridad.textContent='Prioridad: '+t.prioridad;
+
+div.append(info,prioridad);
+
+// EL DOCENTE Y ADMINISTRADOR PUEDEN VER EL SEGUIMIENTO
+if(current.rol!=='estudiante' && t.entregas){
+
+Object.entries(t.entregas).forEach(([usuario,entrega])=>{
+
+const seguimiento=document.createElement('p');
+seguimiento.style.fontSize='13px';
+seguimiento.style.color='#475569';
+
+seguimiento.textContent='Seguimiento de '+usuario+': '+
+(entrega.enviada?'Actividad enviada. ':'Sin envío. ')+
+(entrega.cumplida?'Actividad cumplida. ':'')+
+(entrega.avisoDocente?'Aviso al docente registrado.':'');
+
+div.appendChild(seguimiento);
+
+});
+
+}
+
+// OPCIONES EXCLUSIVAS PARA ESTUDIANTES
+if(current.rol==='estudiante'){
+
+const entrega=(t.entregas||{})[current.usuario]||{};
+
+const zona=document.createElement('div');
+zona.style.marginTop='12px';
+zona.style.padding='12px';
+zona.style.background='#f8fafc';
+zona.style.borderRadius='10px';
+
+const subtitulo=document.createElement('h4');
+subtitulo.textContent='📤 Enviar actividad';
+
+zona.appendChild(subtitulo);
+
+const respuesta=document.createElement('textarea');
+respuesta.id='respuesta-'+t.id;
+respuesta.rows=3;
+respuesta.placeholder='Escribe tu respuesta o describe la actividad realizada...';
+respuesta.value=entrega.respuesta||'';
+
+zona.appendChild(respuesta);
+
+const enviar=document.createElement('button');
+enviar.className='btn btn-p';
+enviar.textContent=entrega.enviada?'Actualizar actividad enviada':'Enviar actividad';
+enviar.onclick=()=>enviarActividad(t.id);
+
+zona.appendChild(enviar);
+
+const estadoEntrega=document.createElement('p');
+
+estadoEntrega.textContent=entrega.enviada
+?'✅ Actividad enviada'+(entrega.fechaEnvio?' el '+entrega.fechaEnvio:'')
+:'La actividad todavía no ha sido enviada.';
+
+zona.appendChild(estadoEntrega);
+
+const cumplida=document.createElement('button');
+cumplida.className='btn btn-v';
+
+cumplida.textContent=entrega.cumplida
+?'✅ Cumplida y aviso registrado'
+:'☑️ Marcar como cumplida y avisar al docente';
+
+cumplida.disabled=!!entrega.cumplida;
+
+if(entrega.cumplida)cumplida.style.opacity='0.7';
+
+cumplida.onclick=()=>marcarCumplida(t.id);
+
+zona.appendChild(cumplida);
+
+if(entrega.avisoDocente){
+
+const aviso=document.createElement('p');
+aviso.style.color='#166534';
+aviso.style.fontWeight='bold';
+
+aviso.textContent='Se registró que avisaste al docente que cumpliste esta actividad.';
+
+zona.appendChild(aviso);
+
+}
+
+div.appendChild(zona);
+
+}
+
+// EDITAR Y ELIMINAR: SOLO PERSONAL
+if(current.rol!=='estudiante'){
+
+const editar=document.createElement('button');
+editar.className='btn btn-g';
+editar.textContent='✏️ Editar';
+editar.onclick=()=>editarTarea(t.id);
+
+const eliminar=document.createElement('button');
+eliminar.className='btn btn-r';
+eliminar.textContent='🗑️ Eliminar';
+eliminar.onclick=()=>eliminarTarea(t.id);
+
+div.append(editar,eliminar);
+
+}
+
+// CAMBIO GENERAL DE ESTADO: SOLO PERSONAL
+if(current.rol!=='estudiante'){
+
+if(e!=='completada'){
+
+const completar=document.createElement('button');
+completar.className='btn btn-v';
+completar.textContent='✅ Completar';
+completar.onclick=()=>cambiarEstado(t.id,'completada');
+
+div.append(completar);
+
+}else{
+
+const pendiente=document.createElement('button');
+pendiente.className='btn btn-g';
+pendiente.textContent='↩️ Pendiente';
+pendiente.onclick=()=>cambiarEstado(t.id,'pendiente');
+
+div.append(pendiente);
+
+}
+
+}
+
+contenedor.appendChild(div);
+
+});
+
+// LISTA DE USUARIOS
+const lista=document.getElementById('listaUsuarios');
+lista.innerHTML='';
+
+users.forEach(u=>{
+
+const div=document.createElement('div');
+div.className='user-row';
+
+const info=document.createElement('p');
+info.textContent=u.nombre+' | '+u.rol+' | Usuario: '+u.usuario+' | Curso: '+u.curso;
+
+div.appendChild(info);
+
+if(current.rol==='admin'){
+
+const editar=document.createElement('button');
+editar.className='btn btn-g';
+editar.textContent='Editar';
+editar.onclick=()=>editarUsuario(u.id);
+
+const eliminar=document.createElement('button');
+eliminar.className='btn btn-r';
+eliminar.textContent='Eliminar';
+eliminar.onclick=()=>eliminarUsuario(u.id);
+
+div.append(editar,eliminar);
+
+}
+
+lista.appendChild(div);
+
+});
+
+}
+
+</script>
+</body>
+</html>
